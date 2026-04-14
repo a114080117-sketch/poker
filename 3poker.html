@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>Elite Poker: Grand Casino Edition</title>
+    <style>
+        :root {
+            --gold: #d4af37;
+            --table-green: radial-gradient(circle, #225e32 0%, #0d2112 100%);
+            --wood: #3d2b1f;
+        }
+
+        body, html {
+            margin: 0; padding: 0; height: 100%;
+            background: #050505; color: white;
+            font-family: 'Segoe UI', sans-serif; overflow: hidden;
+        }
+
+        /* 主畫面 */
+        #start-screen {
+            position: fixed; z-index: 1000; width: 100%; height: 100%;
+            background: linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.7)), url('https://images.unsplash.com/photo-1511193311914-0346f16bee97?q=80&w=2000');
+            background-size: cover; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+
+        /* 遊戲桌 */
+        #game-view { display: none; height: 100vh; flex-direction: column; align-items: center; justify-content: center; }
+        
+        .poker-table {
+            position: relative; width: 1000px; height: 500px;
+            background: var(--table-green); border: 20px solid var(--wood);
+            border-radius: 250px; box-shadow: inset 0 0 100px #000, 0 30px 60px rgba(0,0,0,0.8);
+        }
+
+        /* 玩家位置系統 */
+        .player { position: absolute; width: 120px; text-align: center; transition: 0.5s; }
+        .p0 { bottom: -70px; left: 50%; transform: translateX(-50%); } /* 玩家 */
+        .p1 { left: -60px; top: 50%; transform: translateY(-50%); }
+        .p2 { top: -70px; left: 50%; transform: translateX(-50%); }
+        .p3 { right: -60px; top: 50%; transform: translateY(-50%); }
+
+        .avatar {
+            width: 70px; height: 70px; border-radius: 50%; border: 3px solid var(--gold);
+            margin: 0 auto 5px; background: #222; position: relative;
+        }
+
+        /* 卡牌動畫 */
+        .card {
+            width: 55px; height: 80px; background: white; border-radius: 5px;
+            color: black; display: inline-block; margin: 2px; font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            animation: dealCard 0.5s ease-out;
+        }
+        @keyframes dealCard {
+            from { transform: translateY(-200px) rotate(45deg); opacity: 0; }
+            to { transform: translateY(0) rotate(0); opacity: 1; }
+        }
+        .card.red { color: #e74c3c; }
+        .card.back { background: linear-gradient(135deg, #1a2a6c, #b21f1f); border: 1px solid white; }
+
+        /* 中間區域 */
+        #community-cards {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            display: flex; gap: 10px; min-height: 80px;
+        }
+        .pot-info {
+            position: absolute; top: 35%; left: 50%; transform: translateX(-50%);
+            font-size: 1.5rem; color: var(--gold); text-shadow: 0 0 10px black;
+        }
+
+        /* 控制面板 */
+        .controls {
+            margin-top: 80px; background: rgba(0,0,0,0.8); padding: 20px 40px;
+            border-radius: 50px; display: flex; gap: 20px; align-items: center;
+            border: 1px solid var(--gold);
+        }
+        
+        .action-btn {
+            padding: 10px 25px; border-radius: 20px; border: none; cursor: pointer;
+            font-weight: bold; background: #444; color: white; transition: 0.2s;
+        }
+        .action-btn:hover:not(:disabled) { background: #666; transform: scale(1.05); }
+        .btn-raise { background: var(--gold); color: black; }
+
+        .raise-slider-container { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+
+        /* 狀態文字 */
+        #status-msg { margin-top: 20px; font-size: 1.2rem; color: #ccc; min-height: 1.5rem; }
+    </style>
+</head>
+<body>
+
+<div id="start-screen">
+    <h1 style="color:var(--gold); font-size: 3.5rem; letter-spacing: 5px;">ELITE POKER</h1>
+    <button class="action-btn" style="padding: 20px 50px; background:var(--gold); color:black;" onclick="startGame()">入座</button>
+</div>
+
+<div id="game-view">
+    <div class="poker-table">
+        <div class="pot-info">POT: $<span id="pot-amount">0</span></div>
+        
+        <div id="player-1" class="player p1">
+            <div class="avatar"></div>
+            <div id="p1-hand"></div>
+            <div>AI Felix <br> <small id="p1-chips">$10000</small></div>
+        </div>
+        <div id="player-2" class="player p2">
+            <div class="avatar"></div>
+            <div id="p2-hand"></div>
+            <div>AI Aneka <br> <small id="p2-chips">$10000</small></div>
+        </div>
+        <div id="player-3" class="player p3">
+            <div class="avatar"></div>
+            <div id="p3-hand"></div>
+            <div>AI Jude <br> <small id="p3-chips">$10000</small></div>
+        </div>
+        <div id="player-0" class="player p0">
+            <div id="p0-hand"></div>
+            <div style="color:var(--gold); font-weight:bold;">YOU <span style="background:white; color:black; border-radius:50%; padding:2px 5px; font-size:10px;">D</span></div>
+            <div id="p0-chips">$10000</div>
+        </div>
+
+        <div id="community-cards"></div>
+    </div>
+
+    <div id="status-msg"></div>
+
+    <div class="controls">
+        <button class="action-btn" onclick="handleAction('FOLD')">FOLD</button>
+        <button class="action-btn" onclick="handleAction('CALL')">CALL / CHECK</button>
+        <div class="raise-slider-container">
+            <input type="range" id="raise-range" min="100" max="5000" step="100" value="500" oninput="updateRaiseVal(this.value)">
+            <button class="action-btn btn-raise" id="raise-btn" onclick="handleAction('RAISE')">RAISE $<span id="raise-val">500</span></button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const SUITS = ['♠', '♥', '♦', '♣'];
+    const VALUES = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+    let state = {
+        deck: [], community: [], pot: 0, 
+        players: [
+            {id: 0, chips: 10000, hand: [], active: true},
+            {id: 1, chips: 10000, hand: [], active: true},
+            {id: 2, chips: 10000, hand: [], active: true},
+            {id: 3, chips: 10000, hand: [], active: true}
+        ],
+        phase: 0 // 0: Preflop, 1: Flop, 2: Turn, 3: River
+    };
+
+    function updateRaiseVal(v) { document.getElementById('raise-val').textContent = v; }
+
+    function startGame() {
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('game-view').style.display = 'flex';
+        newHand();
+    }
+
+    async function newHand() {
+        state.deck = [];
+        for(let s of SUITS) for(let v of VALUES) state.deck.push({s, v});
+        state.deck.sort(() => Math.random() - 0.5);
+        
+        state.community = [];
+        state.phase = 0;
+        state.pot = 0;
+        state.players.forEach(p => {
+            p.active = true;
+            p.hand = [state.deck.pop(), state.deck.pop()];
+        });
+
+        render();
+        await postMsg("--- 新局開始，正在發牌 ---", 1500);
+        await postMsg("請決定您的動作...", 0);
+    }
+
+    function render(showAI = false) {
+        state.players.forEach(p => {
+            const el = document.getElementById(`p${p.id}-hand`);
+            el.innerHTML = p.hand.map(c => `<div class="card ${showAI || p.id==0 ? (c.s=='♥'||c.s=='♦'?'red':'') : 'back'}">${showAI || p.id==0 ? c.v+'<br>'+c.s : ''}</div>`).join('');
+            document.getElementById(`p${p.id}-chips`).textContent = `$${p.chips}`;
+        });
+        document.getElementById('community-cards').innerHTML = state.community.map(c => `<div class="card ${c.s=='♥'||c.s=='♦'?'red':''}">${c.v}<br>${c.s}</div>`).join('');
+        document.getElementById('pot-amount').textContent = state.pot;
+    }
+
+    async function postMsg(msg, time) {
+        document.getElementById('status-msg').textContent = msg;
+        if(time > 0) return new Promise(res => setTimeout(res, time));
+    }
+
+    async function handleAction(type) {
+        if (type === 'RAISE') {
+            let val = parseInt(document.getElementById('raise-range').value);
+            state.players[0].chips -= val;
+            state.pot += val * 4; // 簡單模擬：所有人跟注
+            await postMsg(`您加注了 $${val}，所有對手跟注`, 1000);
+        } else if (type === 'FOLD') {
+            await postMsg("您選擇棄牌，本局結束", 2000);
+            return newHand();
+        }
+
+        state.phase++;
+        render();
+
+        if (state.phase === 1) {
+            await postMsg("沉澱中... 準備翻牌 (FLOP)", 1500);
+            state.community.push(state.deck.pop(), state.deck.pop(), state.deck.pop());
+        } else if (state.phase === 2) {
+            await postMsg("沉澱中... 準備轉牌 (TURN)", 1500);
+            state.community.push(state.deck.pop());
+        } else if (state.phase === 3) {
+            await postMsg("沉澱中... 準備河牌 (RIVER)", 1500);
+            state.community.push(state.deck.pop());
+        } else {
+            return showdown();
+        }
+        render();
+        await postMsg("請繼續動作...", 0);
+    }
+
+    async function showdown() {
+        render(true);
+        await postMsg("攤牌階段！正在計算結果...", 2000);
+        let winner = Math.floor(Math.random() * 4);
+        state.players[winner].chips += state.pot;
+        await postMsg(`${winner === 0 ? '恭喜！您' : 'AI Felix'} 贏得了底池 $${state.pot}`, 3000);
+        newHand();
+    }
+</script>
+
+</body>
+</html>
